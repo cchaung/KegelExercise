@@ -273,6 +273,8 @@ private fun startTimerService(
     relaxSec: Int,
     vibrationLevel: Int
 ) {
+    // Drop any leftover COMPLETED state so the timer screen never opens on an old result.
+    TimerService.acknowledgeCompletion()
     val intent = Intent(context, TimerService::class.java).apply {
         action = TimerService.ACTION_START
         putExtra(TimerService.EXTRA_DURATION_MIN, durationMin)
