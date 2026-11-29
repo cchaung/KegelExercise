@@ -20,4 +20,9 @@ class TimerViewModel @Inject constructor() : ViewModel() {
         }
         context.startService(intent)
     }
+
+    /** Called once the result screen has been dismissed, so the next session starts clean. */
+    fun acknowledgeCompletion() {
+        TimerService.acknowledgeCompletion()
+    }
 }

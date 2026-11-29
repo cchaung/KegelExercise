@@ -1,6 +1,9 @@
 package com.example.kegelexercise.util
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -29,7 +32,7 @@ class VibrationHelper @Inject constructor(
             intArrayOf(0, amplitude, 0, amplitude),
             -1
         )
-        vibrator.vibrate(effect)
+        vibrate(effect)
     }
 
     /**
@@ -41,7 +44,30 @@ class VibrationHelper @Inject constructor(
             VibrationLevel.completionDurationMs(level),
             amplitudeFor(level)
         )
-        vibrator.vibrate(effect)
+        vibrate(effect)
+    }
+
+    /**
+     * Tags the vibration as an alarm. Vibrations without a usage (USAGE_UNKNOWN) are
+     * dropped by the system once the screen is off / the app is no longer in the
+     * foreground, even when issued from a foreground service.
+     */
+    private fun vibrate(effect: VibrationEffect) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrator.vibrate(
+                effect,
+                VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(
+                effect,
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+        }
     }
 
     private fun amplitudeFor(level: Int): Int =

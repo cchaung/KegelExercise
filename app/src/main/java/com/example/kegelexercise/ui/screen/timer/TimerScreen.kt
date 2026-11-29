@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -28,7 +30,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.kegelexercise.R
 import com.example.kegelexercise.TimerPhase
+import com.example.kegelexercise.TimerState
 import com.example.kegelexercise.ui.theme.CompletedColor
 import com.example.kegelexercise.ui.theme.RelaxColor
 import com.example.kegelexercise.ui.theme.TightenColor
@@ -60,17 +62,18 @@ fun TimerScreen(
     val state by viewModel.timerState.collectAsStateWithLifecycle()
     var showStopDialog by remember { mutableStateOf(false) }
 
-    // Navigate back to home when session completes
-    LaunchedEffect(state.phase) {
-        if (state.phase == TimerPhase.COMPLETED) {
-            navController.navigate("home") {
-                popUpTo("home") { inclusive = true }
-            }
+    val isFinished = state.phase == TimerPhase.COMPLETED
+
+    // Leaving the result screen clears the terminal state so the next session starts clean.
+    val backToHome = {
+        viewModel.acknowledgeCompletion()
+        navController.navigate("home") {
+            popUpTo("home") { inclusive = true }
         }
     }
 
     BackHandler {
-        showStopDialog = true
+        if (isFinished) backToHome() else showStopDialog = true
     }
 
     val phaseColor by animateColorAsState(
@@ -102,10 +105,8 @@ fun TimerScreen(
                 Button(
                     onClick = {
                         showStopDialog = false
+                        // Stay here: the service moves to COMPLETED and the result shows below.
                         viewModel.stopTimer(context)
-                        navController.navigate("home") {
-                            popUpTo("home") { inclusive = true }
-                        }
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
@@ -132,84 +133,168 @@ fun TimerScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showStopDialog = true },
-                containerColor = MaterialTheme.colorScheme.error
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Stop,
-                    contentDescription = stringResource(R.string.btn_stop),
-                    tint = Color.White
-                )
+            if (!isFinished) {
+                FloatingActionButton(
+                    onClick = { showStopDialog = true },
+                    containerColor = MaterialTheme.colorScheme.error
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Stop,
+                        contentDescription = stringResource(R.string.btn_stop),
+                        tint = Color.White
+                    )
+                }
             }
         }
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues),
+                .padding(paddingValues)
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Phase label
-            Text(
-                text = when (state.phase) {
-                    TimerPhase.TIGHTEN -> stringResource(R.string.phase_tighten)
-                    TimerPhase.RELAX -> stringResource(R.string.phase_relax)
-                    else -> ""
-                },
-                fontSize = 32.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = phaseColor
-            )
-
-            Spacer(Modifier.height(32.dp))
-
-            // Circular phase countdown
-            Box(contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    progress = { phaseProgress },
-                    modifier = Modifier.size(220.dp),
-                    color = phaseColor,
-                    strokeWidth = 12.dp,
-                    trackColor = phaseColor.copy(alpha = 0.15f)
-                )
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = formatTime(state.phaseRemainingSeconds),
-                        fontSize = 56.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = phaseColor
-                    )
-                    Text(
-                        text = stringResource(R.string.label_phase_remaining),
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            if (isFinished) {
+                ResultContent(state = state, accentColor = phaseColor, onBackHome = backToHome)
+            } else {
+                RunningContent(state = state, accentColor = phaseColor, phaseProgress = phaseProgress)
             }
+        }
+    }
+}
 
-            Spacer(Modifier.height(32.dp))
+@Composable
+private fun RunningContent(
+    state: TimerState,
+    accentColor: Color,
+    phaseProgress: Float
+) {
+    // Phase label
+    Text(
+        text = when (state.phase) {
+            TimerPhase.TIGHTEN -> stringResource(R.string.phase_tighten)
+            TimerPhase.RELAX -> stringResource(R.string.phase_relax)
+            else -> ""
+        },
+        fontSize = 32.sp,
+        fontWeight = FontWeight.ExtraBold,
+        color = accentColor
+    )
 
-            // Total time remaining
+    Spacer(Modifier.height(32.dp))
+
+    // Circular phase countdown
+    Box(contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(
+            progress = { phaseProgress },
+            modifier = Modifier.size(220.dp),
+            color = accentColor,
+            strokeWidth = 12.dp,
+            trackColor = accentColor.copy(alpha = 0.15f)
+        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = stringResource(
-                    R.string.label_total_remaining,
-                    formatTime(state.totalRemainingSeconds)
-                ),
-                fontSize = 18.sp,
-                color = MaterialTheme.colorScheme.onSurface
+                text = formatTime(state.phaseRemainingSeconds),
+                fontSize = 56.sp,
+                fontWeight = FontWeight.Bold,
+                color = accentColor
             )
-
-            Spacer(Modifier.height(12.dp))
-
-            // Cycle counter
             Text(
-                text = stringResource(R.string.label_cycle, state.currentCycle),
-                fontSize = 16.sp,
+                text = stringResource(R.string.label_phase_remaining),
+                fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+
+    Spacer(Modifier.height(32.dp))
+
+    // Total time remaining
+    Text(
+        text = stringResource(
+            R.string.label_total_remaining,
+            formatTime(state.totalRemainingSeconds)
+        ),
+        fontSize = 18.sp,
+        color = MaterialTheme.colorScheme.onSurface
+    )
+
+    Spacer(Modifier.height(12.dp))
+
+    // Cycle counter
+    Text(
+        text = stringResource(R.string.label_cycle, state.currentCycle),
+        fontSize = 16.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+@Composable
+private fun ResultContent(
+    state: TimerState,
+    accentColor: Color,
+    onBackHome: () -> Unit
+) {
+    Icon(
+        imageVector = Icons.Default.CheckCircle,
+        contentDescription = null,
+        tint = accentColor,
+        modifier = Modifier.size(96.dp)
+    )
+
+    Spacer(Modifier.height(24.dp))
+
+    Text(
+        text = stringResource(
+            if (state.wasCompleted) R.string.result_title_completed
+            else R.string.result_title_stopped
+        ),
+        fontSize = 32.sp,
+        fontWeight = FontWeight.ExtraBold,
+        color = accentColor
+    )
+
+    Spacer(Modifier.height(8.dp))
+
+    Text(
+        text = stringResource(
+            if (state.wasCompleted) R.string.result_message_completed
+            else R.string.result_message_stopped
+        ),
+        fontSize = 15.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
+    Spacer(Modifier.height(32.dp))
+
+    Text(
+        text = stringResource(R.string.result_duration, formatTime(state.elapsedSeconds)),
+        fontSize = 18.sp,
+        color = MaterialTheme.colorScheme.onSurface
+    )
+
+    Spacer(Modifier.height(12.dp))
+
+    Text(
+        text = stringResource(R.string.result_cycles, state.currentCycle),
+        fontSize = 18.sp,
+        color = MaterialTheme.colorScheme.onSurface
+    )
+
+    Spacer(Modifier.height(40.dp))
+
+    Button(
+        onClick = onBackHome,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.btn_back_home),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 

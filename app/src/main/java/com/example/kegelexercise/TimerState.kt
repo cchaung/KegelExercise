@@ -11,5 +11,9 @@ data class TimerState(
     val currentCycle: Int = 0,
     val totalDurationSeconds: Int = 0,
     val tightenSeconds: Int = 0,
-    val relaxSeconds: Int = 0
+    val relaxSeconds: Int = 0,
+    /** Seconds actually exercised; meaningful once [phase] is COMPLETED. */
+    val elapsedSeconds: Int = 0,
+    /** True when the session ran to the end, false when the user stopped it early. */
+    val wasCompleted: Boolean = false
 )

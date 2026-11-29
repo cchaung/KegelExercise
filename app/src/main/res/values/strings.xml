@@ -36,6 +36,15 @@
     <string name="dialog_stop_confirm">停止</string>
     <string name="dialog_stop_cancel">繼續</string>
 
+    <!-- Result / completion screen -->
+    <string name="result_title_completed">運動完成！</string>
+    <string name="result_title_stopped">運動已中斷</string>
+    <string name="result_message_completed">太棒了！本次紀錄已儲存。</string>
+    <string name="result_message_stopped">本次紀錄已儲存。</string>
+    <string name="result_duration">實際運動時間：%1$s</string>
+    <string name="result_cycles">完成循環：%1$d 次</string>
+    <string name="btn_back_home">返回首頁</string>
+
     <!-- History -->
     <string name="history_empty">這一天沒有運動紀錄</string>
 
